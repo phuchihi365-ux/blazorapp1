@@ -1,0 +1,560 @@
+﻿@page "/gio-hang"
+@rendermode InteractiveServer
+@using BlazorApp1.Models
+@using BlazorApp1.Services
+@inject GioHangService gioHangService
+@inject AuthService authService
+@inject DonHangService donHangService
+@inject NavigationManager navManager
+@implements IDisposable
+
+<PageTitle>Giỏ hàng (@gioHangService.TongSoLuong)</PageTitle>
+
+<NavBar />
+
+<div class="cart-page">
+
+    <div class="cart-header">
+        <h2 style="font-family: 'Segoe UI', Tahoma, sans-serif;">🛒 GIỎ HÀNG CỦA BẠN</h2>
+        <span class="cart-count">@gioHangService.TongSoLuong sản phẩm</span>
+    </div>
+
+    @if (!gioHangService.Items.Any())
+    {
+        <div class="cart-empty">
+            <div class="empty-icon">🛒</div>
+            <h3>Giỏ hàng đang trống</h3>
+            <p>Hãy thêm sản phẩm vào giỏ hàng nhé!</p>
+            <button class="btn-checkout" style="width:auto;padding:12px 32px;"
+                    @onclick='() => navManager.NavigateTo("/")'>
+                ← Tiếp tục mua sắm
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="cart-layout">
+
+            <!-- DANH SÁCH SẢN PHẨM -->
+            <div class="cart-items">
+                <div class="cart-items-header">
+                    <span>Sản phẩm</span>
+                    <span>Đơn giá</span>
+                    <span>Số lượng</span>
+                    <span>Thành tiền</span>
+                    <span></span>
+                </div>
+
+                @foreach (var item in gioHangService.Items)
+                {
+                    <div class="cart-item">
+                        <div class="item-product">
+                            <img src="@(item.SanPham.HinhAnh ?? "https://via.placeholder.com/80x80?text=SP")"
+                                 alt="@item.SanPham.TênSảnPhẩm" class="item-img"
+                                 onerror="this.src='https://via.placeholder.com/80x80?text=SP'" />
+                            <div class="item-details">
+                                <a href="/san-pham/@item.SanPham.MãSảnPhẩm" class="item-name">
+                                    @item.SanPham.TênSảnPhẩm
+                                </a>
+                                <span class="item-brand">@item.SanPham.ThươngHiệu</span>
+                                <span class="item-code">Mã: @item.SanPham.MãSảnPhẩm</span>
+                            </div>
+                        </div>
+                        <div class="item-price">@((item.SanPham.GiáThànhVnđ ?? 0).ToString("N0"))₫</div>
+                        <div class="item-qty">
+                            <div class="qty-control">
+                                <button @onclick="() => GiamSoLuong(item)">−</button>
+                                <span>@item.SoLuong</span>
+                                <button @onclick="() => TangSoLuong(item)"
+                                        disabled="@(item.SoLuong >= (item.SanPham.TồnKho ?? 0))">+</button>
+                            </div>
+                        </div>
+                        <div class="item-total">@item.ThanhTien.ToString("N0")₫</div>
+                        <button class="btn-remove" @onclick="() => XoaItem(item.SanPham.MãSảnPhẩm)">✕</button>
+                    </div>
+                }
+
+                <div class="cart-list-footer">
+                    <button class="btn-continue" @onclick='() => navManager.NavigateTo("/")'>
+                        ← Tiếp tục mua sắm
+                    </button>
+                    <button class="btn-clear" @onclick="XoaTatCa">🗑️ Xoá tất cả</button>
+                </div>
+            </div>
+
+            <!-- TÓM TẮT -->
+            <div class="cart-summary">
+                <h3 style="font-family: 'Segoe UI', Tahoma, sans-serif;">Đơn Hàng</h3>
+
+                <!-- MÃ GIẢM GIÁ -->
+                <div class="coupon-section">
+                    <div class="coupon-label">🎁 Mã giảm giá</div>
+                    @if (maGiamGiaApDung == null)
+                    {
+                        <div class="coupon-input-row">
+                            <input type="text" class="coupon-input @(loCoupon ? "error" : "")"
+                                   placeholder="Nhập mã giảm giá..."
+                                   @bind="maGiamGiaNhap" @bind:event="oninput"
+                                   maxlength="20" />
+                            <button class="btn-coupon-apply"style="padding: 10px 6px;" @onclick="ApDungMaGiamGia">Áp dụng</button>
+                        </div>
+                        @if (loCoupon)
+                        {
+                            <div class="coupon-error">❌ Mã không hợp lệ hoặc đã hết hạn!</div>
+                        }
+                        
+                    }
+                    else
+                    {
+                        <div class="coupon-applied">
+                            <div class="coupon-applied-left">
+                                <span class="coupon-code-badge">@maGiamGiaApDung</span>
+                                <span class="coupon-desc">Giảm @phanTramGiam%</span>
+                            </div>
+                            <button class="btn-remove-coupon" @onclick="XoaMaGiamGia">✕ Bỏ mã</button>
+                        </div>
+                    }
+                </div>
+
+                <!-- TỔNG TIỀN -->
+                <div class="summary-rows">
+                    <div class="summary-row">
+                        <span>Tạm tính (@gioHangService.TongSoLuong SP)</span>
+                        <span>@gioHangService.TongTien.ToString("N0")₫</span>
+                    </div>
+                    @if (maGiamGiaApDung != null && SoTienGiam > 0)
+                    {
+                        <div class="summary-row discount-row">
+                            <span>Giảm giá (@phanTramGiam%)</span>
+                            <span class="discount-amount">− @SoTienGiam.ToString("N0")₫</span>
+                        </div>
+                    }
+                    <div class="summary-row">
+                        <span>Phí vận chuyển</span>
+                        <span class="free-ship">Miễn phí</span>
+                    </div>
+                    <div class="summary-divider"></div>
+                    <div class="summary-row total-row">
+                        <span>Tổng cộng</span>
+                        <span class="total-amount">@TongSauGiam.ToString("N0")₫</span>
+                    </div>
+                    @if (maGiamGiaApDung != null && SoTienGiam > 0)
+                    {
+                        <div class="saving-note">🎉 Tiết kiệm @SoTienGiam.ToString("N0")₫!</div>
+                    }
+                </div>
+
+                <div class="summary-policies">
+                    <div>✅ Hàng chính hãng 100%</div>
+                    <div>🚚 Giao hàng toàn quốc</div>
+                    <div>🔄 Đổi trả trong 7 ngày</div>
+                </div>
+
+                <button class="btn-checkout" style="font-family: 'Segoe UI', Tahoma, sans-serif;" @onclick="NhanDatHang">
+                    ⚡ Tiến hành đặt hàng
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- ===== POPUP CHƯA ĐĂNG NHẬP ===== -->
+@if (hienPopupDangNhap)
+{
+    <div class="popup-overlay" @onclick="() => hienPopupDangNhap = false">
+        <div class="popup-box popup-login" @onclick:stopPropagation="true">
+            <div class="popup-icon">🔒</div>
+            <h3>Bạn chưa đăng nhập!</h3>
+            <p>Vui lòng đăng nhập hoặc đăng ký tài khoản để tiến hành đặt hàng.</p>
+            <div class="popup-login-actions">
+                <a href="/dang-nhap" class="btn-popup-login">👤 Đăng nhập</a>
+                <a href="/dang-nhap" class="btn-popup-register">📝 Đăng ký ngay</a>
+            </div>
+            <button class="popup-close-text" @onclick="() => hienPopupDangNhap = false">
+                Để sau
+            </button>
+        </div>
+    </div>
+}
+
+<!-- ===== POPUP NHẬP THÔNG TIN GIAO HÀNG ===== -->
+@if (hienPopupDatHang)
+{
+    <div class="popup-overlay" @onclick="() => hienPopupDatHang = false">
+        <div class="popup-box popup-order" @onclick:stopPropagation="true">
+
+            <button class="popup-close" @onclick="() => hienPopupDatHang = false">✕</button>
+            <div class="popup-order-title">📦 Thông tin giao hàng</div>
+
+            <!-- Thông tin người đặt -->
+            <div class="order-info-row">
+                <span class="order-info-label">Người đặt:</span>
+                <span class="order-info-value">@authService.NguoiDungHienTai?.HoTen</span>
+            </div>
+            <div class="order-info-row">
+                <span class="order-info-label">Email:</span>
+                <span class="order-info-value">@authService.NguoiDungHienTai?.Email</span>
+            </div>
+
+            <div class="order-divider"></div>
+
+            <!-- Form nhập thông tin -->
+            <div class="order-form">
+                <div class="order-field">
+                    <label>📞 Số điện thoại <span class="req">*</span></label>
+                    <input type="tel" placeholder="VD: 0901234567"
+                           @bind="soDienThoai" maxlength="15"
+                           class="@(loiSoDT ? "input-error" : "")" />
+                    @if (loiSoDT) { <span class="field-error">Vui lòng nhập số điện thoại hợp lệ!</span> }
+                </div>
+
+                <div class="order-field">
+                    <label>🏠 Địa chỉ nhận hàng <span class="req">*</span></label>
+                    <textarea placeholder="Số nhà, tên đường, phường/xã, quận/huyện, tỉnh/thành phố..."
+                              @bind="diaChi" rows="3"
+                              class="@(loiDiaChi ? "input-error" : "")"></textarea>
+                    @if (loiDiaChi) { <span class="field-error">Vui lòng nhập địa chỉ nhận hàng!</span> }
+                </div>
+
+                <div class="order-field">
+                    <label>🕐 Thời gian muốn nhận hàng <span class="req">*</span></label>
+                    <select @bind="thoiGianNhanHang" class="@(loiThoiGian ? "input-error" : "")">
+                        <option value="">-- Chọn thời gian --</option>
+                        <option>Sáng (8:00 - 12:00)</option>
+                        <option>Chiều (12:00 - 17:00)</option>
+                        <option>Tối (17:00 - 21:00)</option>
+                        <option>Cả ngày (8:00 - 21:00)</option>
+                    </select>
+                    @if (loiThoiGian) { <span class="field-error">Vui lòng chọn thời gian nhận hàng!</span> }
+                </div>
+            </div>
+
+            <!-- Tóm tắt đơn hàng -->
+            <div class="order-summary-mini">
+                <div class="order-summary-row">
+                    <span>Tổng thanh toán:</span>
+                    <span class="order-total">@TongSauGiam.ToString("N0")₫</span>
+                </div>
+                @if (maGiamGiaApDung != null)
+                {
+                    <div class="order-summary-row">
+                        <span>Mã giảm giá:</span>
+                        <span style="color:#2e7d32;font-weight:700">@maGiamGiaApDung (-@phanTramGiam%)</span>
+                    </div>
+                }
+            </div>
+
+            @if (!string.IsNullOrEmpty(loiDatHang))
+            {
+                <div class="order-error">⚠️ @loiDatHang</div>
+            }
+
+            <div class="popup-order-actions">
+                <button class="btn-cancel-order" @onclick="() => hienPopupDatHang = false">Huỷ</button>
+                <button class="btn-confirm-order" @onclick="XacNhanDatHang" disabled="@dangDatHang">
+                    @(dangDatHang ? "⏳ Đang xử lý..." : "✅ Xác nhận đặt hàng")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ===== POPUP ĐẶT HÀNG THÀNH CÔNG ===== -->
+@if (hienPopupThanhCong)
+{
+    <div class="popup-overlay">
+        <div class="popup-box popup-success">
+            <div class="success-icon">🎉</div>
+            <h3>Đặt hàng thành công!</h3>
+            <p>Cảm ơn <strong>@authService.NguoiDungHienTai?.HoTen</strong> đã mua hàng tại TECHVN!</p>
+            <div class="success-info">
+                <div>📞 @soDienThoaiDaLuu</div>
+                <div>🏠 @diaChiDaLuu</div>
+                <div>🕐 @thoiGianDaLuu</div>
+                <div>💰 Tổng: <strong>@tongSauGiamDaLuu.ToString("N0")₫</strong></div>
+            </div>
+            <p class="success-note">Chúng tôi sẽ liên hệ xác nhận đơn hàng sớm nhất!</p>
+            <button class="btn-checkout" @onclick="VeTrangChu">🏠 Về trang chủ</button>
+        </div>
+    </div>
+}
+
+<style>
+    :root {
+        --primary: #e53935; --primary-dark: #b71c1c;
+        --accent: #ff6f00; --bg: #f0f2f5;
+        --text: #1a1a2e; --text-muted: #666;
+        --border: #e0e0e0; --green: #2e7d32;
+    }
+
+    .cart-page { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+    .cart-header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; border-bottom: 3px solid var(--primary); padding-bottom: 12px; }
+    .cart-header h2 { font-size: 1.5rem; font-weight: 800; }
+    .cart-count { background: var(--primary); color: #fff; font-size: 0.82rem; font-weight: 700; padding: 3px 12px; border-radius: 20px; }
+
+    .cart-empty { text-align: center; padding: 80px 20px; background: #fff; border-radius: 14px; }
+    .empty-icon { font-size: 4rem; margin-bottom: 16px; }
+    .cart-empty h3 { font-size: 1.3rem; font-weight: 700; margin-bottom: 8px; }
+    .cart-empty p { color: var(--text-muted); margin-bottom: 24px; }
+
+    .cart-layout { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: start; }
+
+    .cart-items { background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 2px 12px rgba(0,0,0,0.07); }
+    .cart-items-header { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 40px; gap: 12px; padding: 14px 20px; background: #f8f8f8; border-bottom: 1px solid var(--border); font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; }
+    .cart-item { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 40px; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); align-items: center; }
+    .cart-item:hover { background: #fafafa; }
+    .item-product { display: flex; gap: 12px; align-items: center; }
+    .item-img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); flex-shrink: 0; }
+    .item-details { display: flex; flex-direction: column; gap: 3px; }
+    .item-name { font-size: 0.9rem; font-weight: 700; color: var(--text); text-decoration: none; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .item-name:hover { color: var(--primary); }
+    .item-brand, .item-code { font-size: 0.75rem; color: var(--text-muted); }
+    .item-price { font-size: 0.95rem; font-weight: 600; }
+    .item-total { font-size: 1rem; font-weight: 800; color: var(--primary); }
+    .qty-control { display: flex; align-items: center; border: 2px solid var(--border); border-radius: 8px; overflow: hidden; width: fit-content; }
+    .qty-control button { width: 32px; height: 32px; border: none; background: #f5f5f5; font-size: 1.1rem; cursor: pointer; font-weight: 700; }
+    .qty-control button:hover:not([disabled]) { background: #e0e0e0; }
+    .qty-control button[disabled] { opacity: 0.4; cursor: not-allowed; }
+    .qty-control span { width: 40px; text-align: center; font-size: 0.95rem; font-weight: 700; }
+    .btn-remove { width: 32px; height: 32px; border: none; background: #fce4ec; color: var(--primary); border-radius: 50%; cursor: pointer; font-size: 0.85rem; font-weight: 700; }
+    .btn-remove:hover { background: var(--primary); color: #fff; }
+    .cart-list-footer { display: flex; justify-content: space-between; padding: 16px 20px; background: #fafafa; }
+    .btn-continue { background: #fff; color: var(--text-muted); border: 2px solid var(--border); border-radius: 8px; padding: 10px 20px; font-size: 0.88rem; cursor: pointer; font-weight: 600; }
+    .btn-continue:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-clear { background: #fce4ec; color: var(--primary); border: none; border-radius: 8px; padding: 10px 20px; font-size: 0.88rem; cursor: pointer; font-weight: 600; }
+    .btn-clear:hover { background: var(--primary); color: #fff; }
+
+    .cart-summary { background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.07); position: sticky; top: 80px; }
+    .cart-summary h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 16px; }
+
+    .coupon-section { background: #fffde7; border: 1.5px dashed #ffc107; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+    .coupon-label { font-size: 0.88rem; font-weight: 700; color: #e65100; margin-bottom: 10px; }
+    .coupon-input-row { display: flex; gap: 8px; }
+    .coupon-input { flex: 1; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.88rem; outline: none; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+    .coupon-input.error { border-color: var(--primary); background: #fff5f5; }
+    .btn-coupon-apply { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .coupon-error { font-size: 0.78rem; color: var(--primary); margin-top: 6px; font-weight: 600; }
+    .coupon-hints { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .coupon-hints span { font-size: 0.75rem; color: var(--text-muted); }
+    .hint-tag { background: #fff3e0; color: var(--accent); border: 1.5px solid #ffcc80; border-radius: 6px; padding: 3px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; letter-spacing: 1px; }
+    .hint-tag:hover { background: var(--accent); color: #fff; }
+    .coupon-applied { display: flex; justify-content: space-between; align-items: center; }
+    .coupon-applied-left { display: flex; align-items: center; gap: 8px; }
+    .coupon-code-badge { background: var(--green); color: #fff; border-radius: 6px; padding: 4px 12px; font-size: 0.82rem; font-weight: 800; letter-spacing: 1px; }
+    .coupon-desc { font-size: 0.85rem; color: var(--green); font-weight: 700; }
+    .btn-remove-coupon { background: none; border: 1.5px solid #ccc; border-radius: 6px; padding: 4px 10px; font-size: 0.75rem; cursor: pointer; color: var(--text-muted); }
+
+    .summary-rows { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+    .summary-row { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--text-muted); }
+    .discount-row { color: var(--green); font-weight: 600; }
+    .discount-amount { font-weight: 800; }
+    .free-ship { color: var(--green); font-weight: 700; }
+    .summary-divider { border-top: 2px dashed var(--border); margin: 4px 0; }
+    .total-row { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .total-amount { font-size: 1.4rem; font-weight: 900; color: var(--primary); }
+    .saving-note { background: #e8f5e9; color: var(--green); padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 700; text-align: center; margin-top: 4px; }
+    .summary-policies { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; font-size: 0.8rem; color: var(--text-muted); background: #f8f9fa; padding: 12px; border-radius: 8px; }
+    .btn-checkout { width: 100%; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 16px; font-size: 1rem; font-weight: 800; cursor: pointer; transition: background 0.2s; }
+    .btn-checkout:hover { background: var(--primary-dark); }
+
+    /* POPUP CHUNG */
+    .popup-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 9999; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); padding: 16px; }
+    .popup-box { background: #fff; border-radius: 16px; position: relative; animation: popIn 0.25s ease; box-shadow: 0 12px 40px rgba(0,0,0,0.2); width: 100%; }
+    @@keyframes popIn { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }
+    .popup-close { position: absolute; top: 12px; right: 14px; background: #f5f5f5; border: none; border-radius: 50%; width: 30px; height: 30px; font-size: 0.9rem; cursor: pointer; color: var(--text-muted); z-index: 1; }
+    .popup-close:hover { background: #e0e0e0; }
+
+    /* POPUP ĐĂNG NHẬP */
+    .popup-login { max-width: 380px; padding: 40px 32px; text-align: center; }
+    .popup-icon { font-size: 3rem; margin-bottom: 12px; }
+    .popup-login h3 { font-size: 1.3rem; font-weight: 800; color: var(--text); margin-bottom: 10px; }
+    .popup-login p { color: var(--text-muted); font-size: 0.92rem; margin-bottom: 24px; line-height: 1.5; }
+    .popup-login-actions { display: flex; gap: 10px; margin-bottom: 14px; }
+    .btn-popup-login { flex: 1; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 13px; font-size: 0.95rem; font-weight: 700; cursor: pointer; text-decoration: none; text-align: center; }
+    .btn-popup-login:hover { background: var(--primary-dark); }
+    .btn-popup-register { flex: 1; background: #fff; color: var(--primary); border: 2px solid var(--primary); border-radius: 8px; padding: 12px; font-size: 0.95rem; font-weight: 700; cursor: pointer; text-decoration: none; text-align: center; }
+    .btn-popup-register:hover { background: #fff5f5; }
+    .popup-close-text { background: none; border: none; color: var(--text-muted); font-size: 0.85rem; cursor: pointer; text-decoration: underline; }
+
+    /* POPUP ĐẶT HÀNG */
+    .popup-order { max-width: 520px; padding: 32px; max-height: 90vh; overflow-y: auto; }
+    .popup-order-title { font-size: 1.2rem; font-weight: 800; color: var(--text); margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #f0f0f0; }
+    .order-info-row { display: flex; gap: 8px; font-size: 0.88rem; margin-bottom: 6px; }
+    .order-info-label { color: var(--text-muted); min-width: 90px; }
+    .order-info-value { font-weight: 600; color: var(--text); }
+    .order-divider { border-top: 2px dashed var(--border); margin: 14px 0; }
+    .order-form { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+    .order-field { display: flex; flex-direction: column; gap: 6px; }
+    .order-field label { font-size: 0.85rem; font-weight: 700; color: var(--text); }
+    .req { color: var(--primary); }
+    .order-field input, .order-field textarea, .order-field select { padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 0.92rem; outline: none; font-family: inherit; transition: border-color 0.2s; resize: vertical; }
+    .order-field input:focus, .order-field textarea:focus, .order-field select:focus { border-color: var(--primary); }
+    .input-error { border-color: var(--primary) !important; background: #fff5f5 !important; }
+    .field-error { font-size: 0.76rem; color: var(--primary); font-weight: 600; }
+    .order-summary-mini { background: #f8f9fa; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .order-summary-row { display: flex; justify-content: space-between; font-size: 0.88rem; color: var(--text-muted); }
+    .order-total { font-size: 1.1rem; font-weight: 900; color: var(--primary); }
+    .order-error { background: #fff5f5; color: var(--primary); border: 1px solid #ffcdd2; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; font-weight: 600; margin-bottom: 12px; }
+    .popup-order-actions { display: flex; gap: 10px; }
+    .btn-cancel-order { flex: 1; background: #f5f5f5; color: var(--text-muted); border: none; border-radius: 10px; padding: 13px; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+    .btn-cancel-order:hover { background: #e0e0e0; }
+    .btn-confirm-order { flex: 2; background: var(--primary); color: #fff; border: none; border-radius: 10px; padding: 13px; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
+    .btn-confirm-order:hover:not([disabled]) { background: var(--primary-dark); }
+    .btn-confirm-order[disabled] { opacity: 0.6; cursor: not-allowed; }
+
+    /* POPUP THÀNH CÔNG */
+    .popup-success { max-width: 400px; padding: 40px 32px; text-align: center; }
+    .success-icon { font-size: 3.5rem; margin-bottom: 12px; }
+    .popup-success h3 { font-size: 1.4rem; font-weight: 800; color: var(--green); margin-bottom: 10px; }
+    .popup-success p { color: var(--text-muted); font-size: 0.92rem; margin-bottom: 16px; }
+    .success-info { background: #f8f9fa; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; color: var(--text); }
+    .success-note { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 20px !important; }
+
+    @@media (max-width: 900px) {
+        .cart-layout { grid-template-columns: 1fr; }
+        .cart-items-header { display: none; }
+        .cart-item { grid-template-columns: 1fr; gap: 8px; }
+    }
+</style>
+
+@code {
+    // Mã giảm giá
+    private string maGiamGiaNhap = "";
+    private string? maGiamGiaApDung = null;
+    private int phanTramGiam = 0;
+    private bool loCoupon = false;
+
+    private static readonly Dictionary<string, int> DanhSachMa = new()
+    {
+        { "GIAM5", 5 }, { "GIAM10", 10 }, { "SALE5", 5 },
+        { "SALE10", 10 }, { "TECHVN5", 5 }
+    };
+
+    private long SoTienGiam => gioHangService.TongTien * phanTramGiam / 100;
+    private long TongSauGiam => gioHangService.TongTien - SoTienGiam;
+
+    // Popup
+    private bool hienPopupDangNhap = false;
+    private bool hienPopupDatHang = false;
+    private bool hienPopupThanhCong = false;
+
+    // Form đặt hàng
+    private string soDienThoai = "";
+    private string diaChi = "";
+    private string thoiGianNhanHang = "";
+    private bool loiSoDT = false, loiDiaChi = false, loiThoiGian = false;
+    private string loiDatHang = "";
+    private bool dangDatHang = false;
+
+    // Lưu lại để hiển thị popup thành công
+    private string soDienThoaiDaLuu = "", diaChiDaLuu = "", thoiGianDaLuu = "";
+    private long tongSauGiamDaLuu = 0;
+
+    protected override void OnInitialized()
+    {
+        gioHangService.OnChange += StateHasChanged;
+    }
+
+    // Nhấn nút Đặt hàng
+    private void NhanDatHang()
+    {
+        if (!authService.DaDangNhap)
+        {
+            hienPopupDangNhap = true;
+            return;
+        }
+        // Đã đăng nhập → mở popup nhập thông tin
+        soDienThoai = ""; diaChi = ""; thoiGianNhanHang = "";
+        loiSoDT = loiDiaChi = loiThoiGian = false;
+        loiDatHang = "";
+        hienPopupDatHang = true;
+    }
+
+    // Xác nhận đặt hàng
+    private async Task XacNhanDatHang()
+    {
+        // Validate
+        loiSoDT    = string.IsNullOrWhiteSpace(soDienThoai) || soDienThoai.Length < 9;
+        loiDiaChi  = string.IsNullOrWhiteSpace(diaChi);
+        loiThoiGian = string.IsNullOrWhiteSpace(thoiGianNhanHang);
+
+        if (loiSoDT || loiDiaChi || loiThoiGian) return;
+
+        dangDatHang = true;
+        loiDatHang = "";
+
+        var ok = await donHangService.LuuDonHangAsync(
+            authService.NguoiDungHienTai!,
+            soDienThoai, diaChi, thoiGianNhanHang,
+            gioHangService.Items.ToList(),
+            maGiamGiaApDung, phanTramGiam, TongSauGiam);
+
+        dangDatHang = false;
+
+        if (ok)
+        {
+            // Lưu lại để hiện popup thành công
+            soDienThoaiDaLuu  = soDienThoai;
+            diaChiDaLuu       = diaChi;
+            thoiGianDaLuu     = thoiGianNhanHang;
+            tongSauGiamDaLuu  = TongSauGiam;
+
+            hienPopupDatHang = false;
+            gioHangService.XoaGio();
+            XoaMaGiamGia();
+            hienPopupThanhCong = true;
+        }
+        else
+        {
+            loiDatHang = "Có lỗi xảy ra khi lưu đơn hàng. Vui lòng thử lại!";
+        }
+    }
+
+    private void VeTrangChu()
+    {
+        hienPopupThanhCong = false;
+        navManager.NavigateTo("/");
+    }
+
+    // Mã giảm giá
+    private void ApDungMaGiamGia()
+    {
+        loCoupon = false;
+        var ma = maGiamGiaNhap.Trim().ToUpper();
+        if (DanhSachMa.TryGetValue(ma, out int pt))
+        {
+            maGiamGiaApDung = ma; phanTramGiam = pt; maGiamGiaNhap = "";
+        }
+        else loCoupon = true;
+    }
+
+    private void ApDungMaNhanh(string ma)
+    {
+        if (DanhSachMa.TryGetValue(ma, out int pt))
+        {
+            maGiamGiaApDung = ma; phanTramGiam = pt;
+            maGiamGiaNhap = ""; loCoupon = false;
+        }
+    }
+
+    private void XoaMaGiamGia()
+    {
+        maGiamGiaApDung = null; phanTramGiam = 0;
+        maGiamGiaNhap = ""; loCoupon = false;
+    }
+
+    private void TangSoLuong(GioHangItem item)
+    {
+        if (item.SoLuong < (item.SanPham.TồnKho ?? 0))
+            gioHangService.CapNhatSoLuong(item.SanPham.MãSảnPhẩm, item.SoLuong + 1);
+    }
+
+    private void GiamSoLuong(GioHangItem item) =>
+        gioHangService.CapNhatSoLuong(item.SanPham.MãSảnPhẩm, item.SoLuong - 1);
+
+    private void XoaItem(string? maSP) => gioHangService.XoaKhoiGio(maSP);
+
+    private void XoaTatCa() { gioHangService.XoaGio(); XoaMaGiamGia(); }
+
+    public void Dispose() => gioHangService.OnChange -= StateHasChanged;
+}

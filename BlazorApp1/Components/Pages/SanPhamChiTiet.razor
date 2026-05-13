@@ -1,0 +1,241 @@
+﻿@page "/san-pham/{*MaSP}"
+@rendermode InteractiveServer
+@using BlazorApp1.Models
+@using BlazorApp1.Services
+@inject SanPhamService spService
+@inject GioHangService gioHangService
+@inject NavigationManager navManager
+
+<NavBar />
+
+<PageTitle>@(sanPham?.TênSảnPhẩm ?? "Chi tiết sản phẩm")</PageTitle>
+
+@if (sanPham == null)
+{
+    <div class="loading-page">
+        <div class="spinner"></div>
+        <p>Đang tải sản phẩm...</p>
+    </div>
+}
+else
+{
+    <div class="detail-page">
+
+        <div class="breadcrumb-bar">
+            <a href="/">🏠 Trang chủ</a>
+            <span>›</span>
+            <span>@sanPham.PhânLoại</span>
+            <span>›</span>
+            <span class="bc-current">@sanPham.TênSảnPhẩm</span>
+        </div>
+
+        <div class="detail-container">
+
+            <!-- ẢNH -->
+            <div class="detail-gallery">
+                <div class="main-img-wrap">
+                    <img src="@(sanPham.HinhAnh ?? "https://via.placeholder.com/500x400?text=No+Image")"
+                         alt="@sanPham.TênSảnPhẩm" class="main-img"
+                         onerror="this.src='https://via.placeholder.com/500x400?text=No+Image'" />
+                </div>
+                <div class="img-badge-row">
+                    @if (!string.IsNullOrEmpty(sanPham.ThươngHiệu))
+                    {
+                        <span class="brand-badge">@sanPham.ThươngHiệu</span>
+                    }
+                    @if (sanPham.TồnKho > 0)
+                    {
+                        <span class="stock-badge-ok">✅ Còn hàng (@sanPham.TồnKho chiếc)</span>
+                    }
+                    else
+                    {
+                        <span class="stock-badge-out">❌ Hết hàng</span>
+                    }
+                </div>
+            </div>
+
+            <!-- THÔNG TIN -->
+            <div class="detail-info">
+                <div class="product-type-label">@sanPham.PhânLoại</div>
+                <h1 class="product-title">@sanPham.TênSảnPhẩm</h1>
+                <div class="product-code">Mã SP: <strong>@sanPham.MãSảnPhẩm</strong></div>
+
+                <div class="price-box">
+                    <span class="price-main">@((sanPham.GiáThànhVnđ ?? 0).ToString("N0"))₫</span>
+                </div>
+
+                @if (!string.IsNullOrEmpty(sanPham.ThôngSốKỹThuật))
+                {
+                    <div class="spec-box">
+                        <h4>📋 Thông số kỹ thuật</h4>
+                        <p>@sanPham.ThôngSốKỹThuật</p>
+                    </div>
+                }
+
+                @if (!string.IsNullOrEmpty(sanPham.BảoHành))
+                {
+                    <div class="warranty-box">🛡️ Bảo hành: <strong>@sanPham.BảoHành</strong></div>
+                }
+
+                <!-- Chọn số lượng -->
+                <div class="quantity-row">
+                    <span>Số lượng:</span>
+                    <div class="qty-control">
+                        <button @onclick="GiamSoLuong" disabled="@(soLuong <= 1)">−</button>
+                        <span class="qty-value">@soLuong</span>
+                        <button @onclick="TangSoLuong" disabled="@(soLuong >= (sanPham.TồnKho ?? 0))">+</button>
+                    </div>
+                    <span class="qty-note">Còn @sanPham.TồnKho sản phẩm</span>
+                </div>
+
+                <div class="total-price">
+                    Tổng: <strong>@(((sanPham.GiáThànhVnđ ?? 0) * soLuong).ToString("N0"))₫</strong>
+                </div>
+
+                <!-- Nút hành động -->
+                <div class="action-buttons">
+                    <button class="btn-add-cart" disabled="@(sanPham.TồnKho <= 0)" @onclick="ThemVaoGio">
+                        🛒 Thêm vào giỏ
+                    </button>
+                    <button class="btn-buy-now" disabled="@(sanPham.TồnKho <= 0)" @onclick="MuaNgay">
+                        ⚡ Mua ngay
+                    </button>
+                </div>
+
+                @if (daThemVaoGio)
+                {
+                    <div class="toast-success">
+                        ✅ Đã thêm @soLuong sản phẩm vào giỏ!
+                        <a href="/gio-hang">Xem giỏ hàng →</a>
+                    </div>
+                }
+
+                <div class="policy-row">
+                    <div class="policy-item">🚚 Giao hàng toàn quốc</div>
+                    <div class="policy-item">🔄 Đổi trả 7 ngày</div>
+                    <div class="policy-item">✅ Hàng chính hãng</div>
+                    <div class="policy-item">💳 Thanh toán linh hoạt</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="back-row">
+            <button class="btn-back" @onclick="QuayLai">← Quay lại danh sách</button>
+        </div>
+    </div>
+}
+
+<style>
+    :root {
+        --primary: #e53935; --primary-dark: #b71c1c;
+        --accent: #ff6f00; --bg: #f0f2f5;
+        --text: #1a1a2e; --text-muted: #666;
+        --border: #e0e0e0; --green: #2e7d32;
+    }
+    .loading-page { text-align: center; padding: 80px 20px; color: var(--text-muted); }
+    .spinner { width: 44px; height: 44px; border: 4px solid #eee; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+    @@keyframes spin { to { transform: rotate(360deg); } }
+
+    .detail-page { max-width: 1200px; margin: 0 auto; padding: 20px 16px 40px; }
+    .breadcrumb-bar { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 20px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .breadcrumb-bar a { color: var(--primary); text-decoration: none; }
+    .bc-current { color: var(--text); font-weight: 600; }
+
+    .detail-container { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; background: #fff; border-radius: 14px; padding: 32px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    .main-img-wrap { width: 100%; aspect-ratio: 4/3; overflow: hidden; border-radius: 10px; background: #f8f8f8; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); }
+    .main-img { width: 100%; height: 100%; object-fit: cover; }
+    .img-badge-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .brand-badge { background: var(--primary); color: #fff; font-size: 0.8rem; font-weight: 700; padding: 4px 14px; border-radius: 20px; }
+    .stock-badge-ok { background: #e8f5e9; color: var(--green); font-size: 0.82rem; font-weight: 600; padding: 4px 14px; border-radius: 20px; }
+    .stock-badge-out { background: #fce4ec; color: var(--primary); font-size: 0.82rem; font-weight: 600; padding: 4px 14px; border-radius: 20px; }
+
+    .product-type-label { font-size: 0.75rem; color: var(--primary); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .product-title { font-size: 1.6rem; font-weight: 800; color: var(--text); line-height: 1.3; margin-bottom: 8px; }
+    .product-code { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px; }
+    .price-box { background: #fff5f5; border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; border-left: 4px solid var(--primary); }
+    .price-main { font-size: 2rem; font-weight: 900; color: var(--primary); }
+    .spec-box { background: #f8f9fa; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+    .spec-box h4 { font-size: 0.95rem; font-weight: 700; margin-bottom: 8px; }
+    .spec-box p { font-size: 0.88rem; color: var(--text-muted); line-height: 1.6; }
+    .warranty-box { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px; background: #fff8e1; padding: 8px 14px; border-radius: 8px; display: inline-block; }
+    .warranty-box strong { color: var(--accent); }
+
+    .quantity-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+    .quantity-row > span { font-size: 0.9rem; font-weight: 600; }
+    .qty-control { display: flex; align-items: center; border: 2px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .qty-control button { width: 36px; height: 36px; border: none; background: #f5f5f5; font-size: 1.2rem; cursor: pointer; font-weight: 700; }
+    .qty-control button:hover:not([disabled]) { background: #e0e0e0; }
+    .qty-control button[disabled] { opacity: 0.4; cursor: not-allowed; }
+    .qty-value { width: 48px; text-align: center; font-size: 1rem; font-weight: 700; }
+    .qty-note { font-size: 0.78rem; color: var(--text-muted); }
+    .total-price { font-size: 1rem; margin-bottom: 20px; color: var(--text-muted); }
+    .total-price strong { color: var(--primary); font-size: 1.2rem; }
+
+    .action-buttons { display: flex; gap: 12px; margin-bottom: 14px; }
+    .btn-add-cart { flex: 1; background: #fff; color: var(--primary); border: 2px solid var(--primary); border-radius: 8px; padding: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+    .btn-add-cart:hover:not([disabled]) { background: #fff5f5; }
+    .btn-buy-now { flex: 1; background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 14px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+    .btn-buy-now:hover:not([disabled]) { background: var(--primary-dark); }
+    .btn-add-cart[disabled], .btn-buy-now[disabled] { opacity: 0.4; cursor: not-allowed; }
+
+    .toast-success { background: #e8f5e9; color: var(--green); padding: 10px 16px; border-radius: 8px; font-size: 0.88rem; font-weight: 600; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+    .toast-success a { color: var(--primary); font-weight: 700; text-decoration: none; }
+    .toast-success a:hover { text-decoration: underline; }
+
+    .policy-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+    .policy-item { font-size: 0.82rem; color: var(--text-muted); background: #f8f9fa; padding: 8px 12px; border-radius: 8px; text-align: center; }
+
+    .back-row { margin-top: 28px; }
+    .btn-back { background: none; border: 2px solid var(--border); border-radius: 8px; padding: 10px 24px; font-size: 0.9rem; cursor: pointer; color: var(--text-muted); font-weight: 600; }
+    .btn-back:hover { border-color: var(--primary); color: var(--primary); }
+
+    @@media (max-width: 768px) {
+        .detail-container { grid-template-columns: 1fr; gap: 24px; padding: 20px; }
+        .product-title { font-size: 1.3rem; }
+        .price-main { font-size: 1.6rem; }
+        .action-buttons { flex-direction: column; }
+    }
+</style>
+
+@code {
+    [Parameter] public string? MaSP { get; set; }
+
+    private SanPham? sanPham;
+    private int soLuong = 1;
+    private bool daThemVaoGio = false;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        sanPham = null;
+        daThemVaoGio = false;
+        soLuong = 1;
+        if (!string.IsNullOrEmpty(MaSP))
+            sanPham = await spService.GetSanPhamTheoMaAsync(MaSP);
+    }
+
+    private void TangSoLuong()
+    {
+        if (soLuong < (sanPham?.TồnKho ?? 0)) soLuong++;
+    }
+
+    private void GiamSoLuong()
+    {
+        if (soLuong > 1) soLuong--;
+    }
+
+    private void ThemVaoGio()
+    {
+        if (sanPham == null) return;
+        gioHangService.ThemVaoGio(sanPham, soLuong);
+        daThemVaoGio = true;
+    }
+
+    private void MuaNgay()
+    {
+        if (sanPham == null) return;
+        gioHangService.ThemVaoGio(sanPham, soLuong);
+        navManager.NavigateTo("/gio-hang");
+    }
+
+    private void QuayLai() => navManager.NavigateTo("/");
+}

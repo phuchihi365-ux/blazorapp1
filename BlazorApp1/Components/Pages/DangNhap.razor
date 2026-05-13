@@ -1,0 +1,159 @@
+﻿@page "/dang-nhap"
+@rendermode InteractiveServer
+@using BlazorApp1.Services
+@inject AuthService authService
+@inject NavigationManager navManager
+
+<PageTitle>@(dangKyMode ? "Đăng ký thành viên" : "Đăng nhập")</PageTitle>
+
+<NavBar />
+
+<div class="auth-page">
+    <div class="auth-card">
+
+        @if (!dangKyMode)
+        {
+            <div class="auth-title">ĐĂNG NHẬP</div>
+            @if (!string.IsNullOrEmpty(thongBaoLoi)) { <div class="msg-error">⚠️ @thongBaoLoi</div> }
+            <div class="form-group">
+                <div class="input-wrap">
+                    <span class="input-icon">✉️</span>
+                    <input type="email" placeholder="Email của bạn" @bind="emailNhap" class="auth-input" />
+                    <span class="required">*</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="input-wrap">
+                    <span class="input-icon">🔒</span>
+                    <input type="@(hienMatKhau ? "text" : "password")" placeholder="Nhập mật khẩu"
+                           @bind="matKhauNhap" class="auth-input" />
+                    <button class="toggle-pw" @onclick="() => hienMatKhau = !hienMatKhau">@(hienMatKhau ? "🙈" : "👁️")</button>
+                    <span class="required">*</span>
+                </div>
+            </div>
+            <button class="btn-auth" @onclick="ThucHienDangNhap" disabled="@dangXuLy">
+                @(dangXuLy ? "⏳ Đang xử lý..." : "Đăng nhập")
+            </button>
+            <div class="auth-link-row"><a href="#" class="auth-link">Quên mật khẩu?</a></div>
+            <div class="auth-divider"><span>Chưa có tài khoản?</span></div>
+            <button class="btn-auth-outline" @onclick="() => ChuyenMode(true)">Đăng ký ngay</button>
+        }
+        else
+        {
+            <div class="auth-title">ĐĂNG KÝ THÀNH VIÊN MỚI</div>
+            @if (!string.IsNullOrEmpty(thongBaoLoi)) { <div class="msg-error">⚠️ @thongBaoLoi</div> }
+            @if (!string.IsNullOrEmpty(thongBaoOk)) { <div class="msg-success">✅ @thongBaoOk</div> }
+            <div class="form-group">
+                <div class="input-wrap">
+                    <span class="input-icon">👤</span>
+                    <input type="text" placeholder="Họ" @bind="hoNhap" class="auth-input" />
+                    <span class="required">*</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="input-wrap">
+                    <span class="input-icon">👤</span>
+                    <input type="text" placeholder="Tên" @bind="tenNhap" class="auth-input" />
+                    <span class="required">*</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="input-wrap">
+                    <span class="input-icon">✉️</span>
+                    <input type="email" placeholder="Email" @bind="emailNhap" class="auth-input" />
+                    <span class="required">*</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="input-wrap">
+                    <span class="input-icon">🔒</span>
+                    <input type="@(hienMatKhau ? "text" : "password")" placeholder="Mật khẩu (ít nhất 6 ký tự)"
+                           @bind="matKhauNhap" class="auth-input" />
+                    <button class="toggle-pw" @onclick="() => hienMatKhau = !hienMatKhau">@(hienMatKhau ? "🙈" : "👁️")</button>
+                    <span class="required">*</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <div class="input-wrap">
+                    <span class="input-icon">🔐</span>
+                    <input type="@(hienMatKhau ? "text" : "password")" placeholder="Nhập lại mật khẩu"
+                           @bind="matKhauNhapLai" class="auth-input" />
+                    <span class="required">*</span>
+                </div>
+            </div>
+            <button class="btn-auth" @onclick="ThucHienDangKy" disabled="@dangXuLy">
+                @(dangXuLy ? "⏳ Đang xử lý..." : "Đăng ký")
+            </button>
+            <div class="auth-divider"><span>Đã có tài khoản?</span></div>
+            <button class="btn-auth-outline" @onclick="() => ChuyenMode(false)">Đăng nhập</button>
+        }
+    </div>
+</div>
+
+<style>
+    .auth-page { min-height: calc(100vh - 65px); background: #f0f2f5; display: flex; align-items: center; justify-content: center; padding: 32px 16px; }
+    .auth-card { background: #fff; border-radius: 14px; padding: 40px 36px; width: 100%; max-width: 460px; box-shadow: 0 4px 24px rgba(0,0,0,0.10); }
+    .auth-title { text-align: center; font-size: 1.2rem; font-weight: 800; color: #1a1a2e; letter-spacing: 1px; margin-bottom: 28px; padding-bottom: 16px; border-bottom: 2px solid #f0f2f5; }
+    .form-group { margin-bottom: 14px; }
+    .input-wrap { display: flex; align-items: center; border: 1.5px solid #ddd; border-radius: 6px; overflow: hidden; transition: border-color 0.2s; }
+    .input-wrap:focus-within { border-color: #e53935; }
+    .input-icon { padding: 0 12px; font-size: 1rem; color: #aaa; background: #f8f8f8; border-right: 1px solid #eee; height: 46px; display: flex; align-items: center; }
+    .auth-input { flex: 1; padding: 12px 10px; border: none; outline: none; font-size: 0.92rem; color: #1a1a2e; background: transparent; }
+    .toggle-pw { background: none; border: none; padding: 0 10px; cursor: pointer; font-size: 1rem; color: #aaa; }
+    .required { color: #e53935; padding: 0 10px; font-size: 1.1rem; font-weight: 700; }
+    .btn-auth { width: 100%; background: #e53935; color: #fff; border: 2px solid #e53935; border-radius: 6px; padding: 13px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 6px; transition: background 0.2s; }
+    .btn-auth:hover:not([disabled]) { background: #b71c1c; }
+    .btn-auth[disabled] { opacity: 0.6; cursor: not-allowed; }
+    .btn-auth-outline { width: 100%; background: #fff; color: #e53935; border: 2px solid #e53935; border-radius: 6px; padding: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; }
+    .btn-auth-outline:hover { background: #fff5f5; }
+    .auth-link-row { text-align: center; margin: 12px 0 4px; }
+    .auth-link { color: #e53935; font-size: 0.88rem; text-decoration: underline; }
+    .auth-divider { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: #bbb; font-size: 0.82rem; }
+    .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: #eee; }
+    .auth-divider span { white-space: nowrap; }
+    .msg-error { background: #fff5f5; color: #e53935; border: 1px solid #ffcdd2; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; font-weight: 600; margin-bottom: 14px; }
+    .msg-success { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; border-radius: 8px; padding: 10px 14px; font-size: 0.85rem; font-weight: 600; margin-bottom: 14px; }
+</style>
+
+@code {
+    private bool dangKyMode = false;
+    private string hoNhap = "", tenNhap = "", emailNhap = "";
+    private string matKhauNhap = "", matKhauNhapLai = "";
+    private bool hienMatKhau = false, dangXuLy = false;
+    private string thongBaoLoi = "", thongBaoOk = "";
+
+    protected override void OnInitialized()
+    {
+        if (authService.DaDangNhap) navManager.NavigateTo("/");
+    }
+
+    private void ChuyenMode(bool laDangKy)
+    {
+        dangKyMode = laDangKy;
+        hoNhap = ""; tenNhap = ""; emailNhap = "";
+        matKhauNhap = ""; matKhauNhapLai = "";
+        thongBaoLoi = ""; thongBaoOk = "";
+        hienMatKhau = false;
+    }
+
+    private async Task ThucHienDangNhap()
+    {
+        thongBaoLoi = "";
+        dangXuLy = true;
+        var (ok, msg) = await authService.DangNhapAsync(emailNhap, matKhauNhap);
+        dangXuLy = false;
+        if (ok) navManager.NavigateTo("/");
+        else thongBaoLoi = msg;
+    }
+
+    private async Task ThucHienDangKy()
+    {
+        thongBaoLoi = ""; thongBaoOk = "";
+        if (matKhauNhap != matKhauNhapLai) { thongBaoLoi = "Mật khẩu nhập lại không khớp!"; return; }
+        dangXuLy = true;
+        var (ok, msg) = await authService.DangKyAsync(hoNhap, tenNhap, emailNhap, matKhauNhap);
+        dangXuLy = false;
+        if (ok) { thongBaoOk = msg; await Task.Delay(1500); ChuyenMode(false); }
+        else thongBaoLoi = msg;
+    }
+}
