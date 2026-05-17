@@ -35,7 +35,6 @@
     {
         <div class="cart-layout">
 
-            <!-- DANH SÁCH SẢN PHẨM -->
             <div class="cart-items">
                 <div class="cart-items-header">
                     <span>Sản phẩm</span>
@@ -82,11 +81,9 @@
                 </div>
             </div>
 
-            <!-- TÓM TẮT -->
             <div class="cart-summary">
                 <h3 style="font-family: 'Segoe UI', Tahoma, sans-serif;">Đơn Hàng</h3>
 
-                <!-- MÃ GIẢM GIÁ -->
                 <div class="coupon-section">
                     <div class="coupon-label">🎁 Mã giảm giá</div>
                     @if (maGiamGiaApDung == null)
@@ -116,7 +113,6 @@
                     }
                 </div>
 
-                <!-- TỔNG TIỀN -->
                 <div class="summary-rows">
                     <div class="summary-row">
                         <span>Tạm tính (@gioHangService.TongSoLuong SP)</span>
@@ -158,7 +154,6 @@
     }
 </div>
 
-<!-- ===== POPUP CHƯA ĐĂNG NHẬP ===== -->
 @if (hienPopupDangNhap)
 {
     <div class="popup-overlay" @onclick="() => hienPopupDangNhap = false">
@@ -177,7 +172,6 @@
     </div>
 }
 
-<!-- ===== POPUP NHẬP THÔNG TIN GIAO HÀNG ===== -->
 @if (hienPopupDatHang)
 {
     <div class="popup-overlay" @onclick="() => hienPopupDatHang = false">
@@ -186,7 +180,6 @@
             <button class="popup-close" @onclick="() => hienPopupDatHang = false">✕</button>
             <div class="popup-order-title">📦 Thông tin giao hàng</div>
 
-            <!-- Thông tin người đặt -->
             <div class="order-info-row">
                 <span class="order-info-label">Người đặt:</span>
                 <span class="order-info-value">@authService.NguoiDungHienTai?.HoTen</span>
@@ -198,7 +191,6 @@
 
             <div class="order-divider"></div>
 
-            <!-- Form nhập thông tin -->
             <div class="order-form">
                 <div class="order-field">
                     <label>📞 Số điện thoại <span class="req">*</span></label>
@@ -229,7 +221,6 @@
                 </div>
             </div>
 
-            <!-- Tóm tắt đơn hàng -->
             <div class="order-summary-mini">
                 <div class="order-summary-row">
                     <span>Tổng thanh toán:</span>
@@ -259,7 +250,6 @@
     </div>
 }
 
-<!-- ===== POPUP ĐẶT HÀNG THÀNH CÔNG ===== -->
 @if (hienPopupThanhCong)
 {
     <div class="popup-overlay">
@@ -267,6 +257,11 @@
             <div class="success-icon">🎉</div>
             <h3>Đặt hàng thành công!</h3>
             <p>Cảm ơn <strong>@authService.NguoiDungHienTai?.HoTen</strong> đã mua hàng tại TECHVN!</p>
+            
+            <div style="color: var(--primary); font-size: 1.1rem; font-weight: 900; text-align: center; margin-bottom: 12px;">
+                @thongBaoThanhCong
+            </div>
+
             <div class="success-info">
                 <div>📞 @soDienThoaiDaLuu</div>
                 <div>🏠 @diaChiDaLuu</div>
@@ -449,6 +444,7 @@
     // Lưu lại để hiển thị popup thành công
     private string soDienThoaiDaLuu = "", diaChiDaLuu = "", thoiGianDaLuu = "";
     private long tongSauGiamDaLuu = 0;
+    private string thongBaoThanhCong = ""; // Biến chứa mã hóa đơn
 
     protected override void OnInitialized()
     {
@@ -483,7 +479,7 @@
         dangDatHang = true;
         loiDatHang = "";
 
-        var ok = await donHangService.LuuDonHangAsync(
+        var ketQua = await donHangService.LuuDonHangAsync(
             authService.NguoiDungHienTai!,
             soDienThoai, diaChi, thoiGianNhanHang,
             gioHangService.Items.ToList(),
@@ -491,13 +487,14 @@
 
         dangDatHang = false;
 
-        if (ok)
+        if (ketQua.ThanhCong)
         {
             // Lưu lại để hiện popup thành công
             soDienThoaiDaLuu  = soDienThoai;
             diaChiDaLuu       = diaChi;
             thoiGianDaLuu     = thoiGianNhanHang;
             tongSauGiamDaLuu  = TongSauGiam;
+            thongBaoThanhCong = ketQua.ThongBao; // Lấy thông báo mã đơn
 
             hienPopupDatHang = false;
             gioHangService.XoaGio();
@@ -506,7 +503,7 @@
         }
         else
         {
-            loiDatHang = "Có lỗi xảy ra khi lưu đơn hàng. Vui lòng thử lại!";
+            loiDatHang = ketQua.ThongBao;
         }
     }
 
