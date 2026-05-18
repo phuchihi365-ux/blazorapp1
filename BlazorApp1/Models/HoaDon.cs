@@ -8,7 +8,7 @@ namespace BlazorApp1.Models
     {
         [Key]
         public string MaHD { get; set; } = null!;
-
+        // test push
         public DateTime? NgayBan { get; set; }
 
         public long? TongTien { get; set; }
